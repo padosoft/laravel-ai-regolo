@@ -92,7 +92,6 @@ final class RegoloGatewayAudioTest extends TestCase
             'Hello world.',
             'default-female',
             model: 'tts-default',
-            providerOptions: ['speed' => 0.9, 'response_format' => 'wav'],
         );
 
         Http::assertSent(function (Request $request) {
@@ -101,8 +100,27 @@ final class RegoloGatewayAudioTest extends TestCase
             // The `instructions` key must NOT be present when null —
             // otherwise the upstream would receive a `null` literal it
             // may reject as a 422 schema violation.
-            return ! array_key_exists('instructions', $body)
-                && $body['speed'] === 0.9
+            return ! array_key_exists('instructions', $body);
+        });
+    }
+
+    public function test_audio_provider_speed_overrides_default_and_mp3_format_is_preserved(): void
+    {
+        Http::fake([
+            'api.regolo.test/v1/audio/speech' => Http::response('mp3-bytes', 200),
+        ]);
+
+        $this->makeProvider()->audio(
+            'Hello world.',
+            'default-female',
+            model: 'tts-default',
+            providerOptions: ['speed' => 0.9, 'response_format' => 'wav'],
+        );
+
+        Http::assertSent(function (Request $request) {
+            $body = $request->data();
+
+            return $body['speed'] === 0.9
                 && $body['response_format'] === 'mp3';
         });
     }

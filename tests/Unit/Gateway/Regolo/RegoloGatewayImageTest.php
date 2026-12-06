@@ -69,15 +69,32 @@ final class RegoloGatewayImageTest extends TestCase
             attachments: [],
             size: '1:1',
             quality: 'high',
-            providerOptions: ['n' => 1, 'quality' => 'low'],
         );
 
         Http::assertSent(function (Request $request) {
             $body = $request->data();
 
             return $body['size'] === '1:1'
-                && $body['quality'] === 'high'
-                && $body['n'] === 1;
+                && $body['quality'] === 'high';
+        });
+    }
+
+    public function test_image_forwards_provider_options_with_explicit_quality_taking_precedence(): void
+    {
+        Http::fake([
+            'api.regolo.test/v1/images/generations' => Http::response($this->imageFixture(['x'])),
+        ]);
+
+        $this->makeProvider()->image(
+            'A photo of Roman ruins at sunset.',
+            quality: 'high',
+            providerOptions: ['size' => '1:1', 'quality' => 'low'],
+        );
+
+        Http::assertSent(function (Request $request) {
+            $body = $request->data();
+
+            return ($body['size'] ?? null) === '1:1' && ($body['quality'] ?? null) === 'high';
         });
     }
 

@@ -8,7 +8,7 @@ description: Install padosoft/laravel-ai-regolo and prepare a Laravel applicatio
 Install the official Laravel AI SDK and this provider package:
 
 ```bash
-composer require laravel/ai:^1.5 padosoft/laravel-ai-regolo
+composer require laravel/ai:^1.5 padosoft/laravel-ai-regolo:^3.0 --with-all-dependencies
 ```
 
 The service provider is auto-discovered through Composer:
@@ -33,7 +33,7 @@ The service provider is auto-discovered through Composer:
 | Laravel components | `^12.62` or `^13.15` |
 | Laravel AI SDK | `^1.5` |
 
-Applications on Laravel AI 0.11 can use `padosoft/laravel-ai-regolo` 2.0.0.
+Regolo 3.0 requires Laravel AI `^1.5`. Applications on Laravel AI 0.11 can stay on Regolo 2.0.0. Read chat and transcription counts from `usage->inputTokens` and `usage->outputTokens`, and embedding totals from `usage->totalTokens()`.
 
 ## Publish or edit AI configuration
 
