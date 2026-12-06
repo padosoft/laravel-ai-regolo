@@ -20,7 +20,7 @@ The official SDK ships many providers, but not Regolo. Without this package, a L
 The package makes Regolo feel like any other Laravel AI provider:
 
 ```php
-Agent::for($prompt)->using('regolo')->prompt();
+\Laravel\Ai\agent()->prompt($prompt, provider: 'regolo');
 Embeddings::for($texts)->generate('regolo');
 Reranking::of($docs)->rerank($query, 'regolo');
 ```

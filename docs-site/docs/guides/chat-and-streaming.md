@@ -10,11 +10,9 @@ The text gateway maps Laravel AI messages, tools, and attachments to Regolo's Op
 ## Standard completion
 
 ```php
-use Laravel\Ai\Agent;
+use function Laravel\Ai\agent;
 
-$answer = Agent::for('Scrivi un oggetto email per onboarding B2B.')
-    ->using('regolo', 'Llama-3.3-70B-Instruct')
-    ->prompt();
+$answer = agent()->prompt('Scrivi un oggetto email per onboarding B2B.', provider: 'regolo', model: 'Llama-3.3-70B-Instruct');
 
 return $answer->text;
 ```
@@ -24,16 +22,14 @@ return $answer->text;
 Use streaming when the UI should show token deltas as they arrive:
 
 ```php
-use Laravel\Ai\Agent;
 use Laravel\Ai\Streaming\Events\TextDelta;
+use function Laravel\Ai\agent;
 
-$stream = Agent::for('Genera una checklist GDPR per un chatbot.')
-    ->using('regolo')
-    ->stream();
+$stream = agent()->stream('Genera una checklist GDPR per un chatbot.', provider: 'regolo');
 
 foreach ($stream as $event) {
     if ($event instanceof TextDelta) {
-        echo $event->text;
+        echo $event->delta;
     }
 }
 ```

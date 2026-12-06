@@ -11,7 +11,7 @@ use Laravel\Ai\Responses\EmbeddingsResponse;
  * `api.regolo.ai`.
  *
  * Verifies the wire contract: the configured embedding model returns
- * a non-empty float vector with non-zero signal, `tokens` is non-zero,
+ * a non-empty float vector with non-zero signal, total usage is non-zero,
  * and a batch preserves both input cardinality and a uniform vector
  * length across every entry.
  *
@@ -43,7 +43,7 @@ final class RegoloEmbeddingsLiveTest extends LiveTestCase
             count($response->embeddings[0]),
             'Vector dimension reported by the API must be > 0.',
         );
-        $this->assertGreaterThan(0, $response->tokens, 'Live response should report a non-zero token count.');
+        $this->assertGreaterThan(0, $response->usage->totalTokens(), 'Live response should report a non-zero token count.');
         $this->assertSame('regolo', $response->meta->provider);
         $this->assertSame($this->embeddingsModel(), $response->meta->model);
 

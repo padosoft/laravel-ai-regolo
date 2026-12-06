@@ -9,6 +9,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Laravel\Ai\AiServiceProvider;
+use Laravel\Ai\Embeddings;
 use Laravel\Ai\Exceptions\ProviderConnectionException;
 use Laravel\Ai\Exceptions\ProviderOverloadedException;
 use Laravel\Ai\Exceptions\RateLimitedException;
@@ -43,18 +44,17 @@ final class RegoloGatewayEmbeddingsTest extends TestCase
             'api.regolo.test/v1/embeddings' => Http::response($this->embeddingsFixture(2, dim: 4)),
         ]);
 
-        $gateway = new RegoloGateway($this->app->make('events'));
+        config()->set('ai.providers.regolo', [
+            'driver' => 'regolo',
+            'key' => 'test-key',
+            'url' => 'https://api.regolo.test/v1',
+        ]);
 
-        $response = $gateway->generateEmbeddings(
-            $this->makeProvider(),
-            'Qwen3-Embedding-8B',
-            ['hello', 'world'],
-            4096,
-        );
+        $response = Embeddings::for(['hello', 'world'])->generate('regolo', 'Qwen3-Embedding-8B');
 
         $this->assertCount(2, $response->embeddings);
         $this->assertCount(4, $response->embeddings[0]);
-        $this->assertSame(17, $response->tokens);
+        $this->assertSame(17, $response->usage->totalTokens());
         $this->assertSame('regolo', $response->meta->provider);
         $this->assertSame('Qwen3-Embedding-8B', $response->meta->model);
 
@@ -108,7 +108,7 @@ final class RegoloGatewayEmbeddingsTest extends TestCase
         );
 
         $this->assertSame([], $response->embeddings);
-        $this->assertSame(0, $response->tokens);
+        $this->assertSame(0, $response->usage->totalTokens());
         Http::assertNothingSent();
     }
 

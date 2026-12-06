@@ -15,16 +15,20 @@ The provider stores credentials and model defaults in `config/ai.php`. The gatew
 | `name` | string | `regolo` | Returned in response metadata. |
 | `key` | string | `env('REGOLO_API_KEY')` | Bearer token for Regolo. |
 | `url` | string | `https://api.regolo.ai/v1` | Base URL without endpoint suffix. |
-| `timeout` | integer | `60` | Per-request fallback timeout. |
+| `timeout` | integer | See below | Fallback in seconds when the gateway receives no timeout. |
+
+## Request timeouts
+
+The timeout passed by the SDK or a direct caller takes precedence. The gateway falls back to the provider setting when it receives `null`, for example for image generation with no override or a direct gateway rerank call with no timeout argument. If the provider setting is missing or invalid, the fallback is 120 seconds for images and 60 seconds for other requests that reach it.
+
+The Laravel AI builders for embeddings, reranking, audio and transcription default to 30 seconds. Set a different value on the SDK builder with `->timeout($seconds)`.
 
 ## Defaults
 
 ```php
-'defaults' => [
-    'text' => env('AI_DEFAULT_TEXT', 'regolo'),
-    'embeddings' => env('AI_DEFAULT_EMBEDDINGS', 'regolo'),
-    'reranking' => env('AI_DEFAULT_RERANKING', 'regolo'),
-],
+'default' => 'regolo',
+'default_for_embeddings' => 'regolo',
+'default_for_reranking' => 'regolo',
 ```
 
 ## Model aliases

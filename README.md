@@ -59,7 +59,7 @@ What it **does not ship** is a provider for [**Regolo**](https://regolo.ai) — 
 - **Pay-as-you-go pricing** competitive with US-hosted providers, billed in EUR.
 - A REST surface that is **OpenAI-compatible** for chat and embeddings (and Cohere/Jina-shaped for reranking), so the same prompts and tooling that work against OpenAI work against Regolo with one config change.
 
-This package fills the gap. Drop it in alongside `laravel/ai`, set a single env var, and Regolo becomes available through the same unified `Agent::for()` / `Embeddings::for()` / `Reranking::of()` APIs the SDK already exposes — no adapter, no wrapper, no learning curve.
+This package fills the gap. Drop it in alongside `laravel/ai`, set a single env var, and Regolo becomes available through the SDK's `agent()`, `Embeddings::for()` and `Reranking::of()` APIs.
 
 > **Italian sovereign cloud, official Laravel API, zero leakage of provider concepts into your domain code.**
 
@@ -86,21 +86,21 @@ The upstream `OpenAiGateway` targets OpenAI's newer Responses API (`POST /v1/res
 
 ### 4. Standalone, agnostic
 
-The package has zero dependencies on AskMyDocs, Padosoft proprietary code, or any sister package. It works in any Laravel 12 or 13 application that has `laravel/ai` installed (Laravel 11 is unsupported because the upstream `laravel/ai` SDK itself requires `illuminate/support: ^12.0|^13.0` — see the [Features at a glance](#features-at-a-glance) note). The reverse is true too: `lopadova/askmydocs` and `padosoft/askmydocs-pro` consume this package, never the inverse.
+The package has zero dependencies on AskMyDocs, Padosoft proprietary code, or any sister package. It works with PHP 8.3+ and Laravel 12.62+ on the 12.x line or Laravel 13.15+ on the 13.x line, as required by Laravel AI 1.5.
 
 ## Features at a glance
 
-- **Chat completion + streaming** via `Agent::for(...)->using('regolo', $model)->prompt()` and `->stream()`.
+- **Chat completion + streaming** via `agent()->prompt($prompt, provider: 'regolo', model: $model)` and `agent()->stream(...)`.
 - **Embeddings** via `Embeddings::for($inputs)->generate('regolo', $model)`.
 - **Reranking** via `Reranking::of($docs)->limit($k)->rerank($query, 'regolo', $model)`.
 - **Image generation** via `Image::of($prompt)->generate('regolo', $model)` — default model `Qwen-Image`, OpenAI-compatible request shape.
-- **Audio transcription (STT)** via `Transcription::of($audio)->using('regolo', $model)->generate()` — default model `faster-whisper-large-v3`, supports per-segment diarization.
-- **Audio generation (TTS)** via `Audio::for($text)->generate('regolo', $model)` — wired against `POST /v1/audio/speech`; the upstream catalogue is not fully public yet, so the model id must be supplied explicitly.
+- **Audio transcription (STT)** via `Transcription::of($audio)->generate('regolo', $model)` — default model `faster-whisper-large-v3`, supports per-segment diarization.
+- **Audio generation (TTS)** via `Audio::of($text)->generate('regolo', $model)` — wired against `POST /v1/audio/speech`. Supply an explicit model ID.
 - **Open-model catalog** with Italian sovereign hosting (Llama-3.x, Qwen-3, Mistral, Gemma, Phi, DeepSeek, Qwen-Image, faster-whisper, more).
-- **Tool calling** — native function calling on models that support it; ReAct-style fallback on those that don't.
+- **Tool calling** on compatible models, with multi-step execution managed by the SDK.
 - **Strict typing** — PHP 8.3+, readonly DTOs, fully-typed signatures, Pint-formatted, PHPStan level 6.
 - **CI matrix** — every push runs against PHP 8.3 / 8.4 / 8.5 × Laravel 12 / 13 (6 jobs). Laravel 11 is **not supported** — `laravel/ai` itself requires `illuminate/support: ^12.0|^13.0`.
-- **94 unit tests / 196 assertions** — every Python-SDK happy-path is ported, plus 60+ robustness scenarios (4xx / 429 / 503 / connection-failure / malformed-JSON / Unicode / very-long-prompts / batch boundaries / score-ordering / multi-turn / timeout-fallback misconfiguration / image-edit rejection / multipart-language omission / diarization toggling).
+- **97 unit tests / 199 assertions** — ported Python SDK scenarios and coverage for HTTP errors, streaming, provider options, timeouts and multimodal requests.
 - 🚀 **AI vibe-coding pack ships in the box** — every release includes the [Padosoft Claude pack](#ai-vibe-coding-pack-included) under `.claude/` (skills, rules, agents, slash-commands). The moment you `composer require` this package and open the project in Claude Code, the agent picks up Padosoft's house conventions automatically. **No other Laravel AI provider package ships this today.**
 - 🧪 **Opt-in live test suite** — point `REGOLO_API_KEY` at a real key and run `vendor/bin/phpunit --testsuite Live` to verify wire compatibility against `api.regolo.ai`. Default suite remains 100% offline. See [Running the live test suite](#running-the-live-test-suite-against-the-real-regolo-api).
 
@@ -136,7 +136,7 @@ If you are evaluating how to call Regolo from a Laravel app, here are the realis
 | Same API as 14+ other providers             |           ❌           |        ✅         |          ❌           |               ✅                |
 | First-class Laravel facade & queue support  |           ❌           |        ✅         |          ⚠️ partial    |               ✅                |
 | Vercel AI SDK UI compatibility (streaming)  |           ❌           |        ❌         |          ❌           |               ✅                |
-| 94 tests / 6-cell CI matrix                 |           ❌           |       N/A         |          ❌           |               ✅                |
+| 97 tests / 6-cell CI matrix                 |           ❌           |       N/A         |          ❌           |               ✅                |
 | Maintenance burden when SDK ships features  |           you          |       N/A         |          you          |        you get them free        |
 
 **Bottom line:** if you want Regolo behind the same API surface that powers OpenAI, Anthropic, Gemini, Mistral, and Ollama in `laravel/ai`, this is the only package that does it.
@@ -172,10 +172,10 @@ Because both providers register through `laravel/ai`'s identical SDK surface, yo
 ],
 
 // Anti-hallucination KB chat → Regolo (EU residency for the user prompts).
-$answer = Agent::for($question)->using('regolo', 'Llama-3.3-70B-Instruct')->prompt();
+$answer = \Laravel\Ai\agent()->prompt($question, provider: 'regolo', model: 'Llama-3.3-70B-Instruct');
 
 // Frontier reasoning over a synthetic dataset (no PII) → OpenAI.
-$reasoning = Agent::for($problem)->using('openai', 'gpt-4o')->prompt();
+$reasoning = \Laravel\Ai\agent()->prompt($problem, provider: 'openai', model: 'gpt-4o');
 ```
 
 This is also why the [Comparison table above](#comparison-vs-alternatives) emphasises "same API as 14+ other providers" — the value of `laravel/ai` is precisely that you can rebalance traffic across providers without touching application code.
@@ -183,9 +183,12 @@ This is also why the [Comparison table above](#comparison-vs-alternatives) empha
 ## Installation
 
 ```bash
-composer require laravel/ai
-composer require padosoft/laravel-ai-regolo
+composer require laravel/ai:^1.5 padosoft/laravel-ai-regolo:^3.0 --with-all-dependencies
 ```
+
+### Upgrading from 2.x
+
+Regolo 3.0 requires Laravel AI `^1.5`. Projects on Laravel AI 0.11 can stay on Regolo 2.0.0. When upgrading, read chat and transcription token counts from `usage->inputTokens` and `usage->outputTokens`, and embedding totals from `usage->totalTokens()`.
 
 The package auto-registers via Laravel's package discovery — no manual provider entry in `config/app.php` needed.
 
@@ -225,11 +228,9 @@ return [
         ],
     ],
 
-    'defaults' => [
-        'text'        => env('AI_DEFAULT_TEXT', 'regolo'),
-        'embeddings'  => env('AI_DEFAULT_EMBEDDINGS', 'regolo'),
-        'reranking'   => env('AI_DEFAULT_RERANKING', 'regolo'),
-    ],
+    'default' => 'regolo',
+    'default_for_embeddings' => 'regolo',
+    'default_for_reranking' => 'regolo',
 
 ];
 ```
@@ -239,38 +240,31 @@ In your `.env`:
 ```dotenv
 REGOLO_API_KEY=rg_live_...
 REGOLO_BASE_URL=https://api.regolo.ai/v1   # optional
-AI_DEFAULT_TEXT=regolo                      # or any other configured provider
 ```
 
 ## Quick start
 
 ```php
-use Laravel\Ai\Agent;
+use function Laravel\Ai\agent;
 
-$response = Agent::for('Tell me three things about Rome.')
-    ->using('regolo', 'Llama-3.3-70B-Instruct')
-    ->prompt();
+$response = agent()->prompt('Tell me three things about Rome.', provider: 'regolo', model: 'Llama-3.3-70B-Instruct');
 
 echo $response->text;
 //  Rome was founded in 753 BC. It hosts the Vatican City...
 ```
-
-That's it. Five lines.
 
 ## Usage examples
 
 ### Chat completion
 
 ```php
-use Laravel\Ai\Agent;
+use function Laravel\Ai\agent;
 
-$response = Agent::for('Riassumi il manzoniano "Addio monti" in tre righe.')
-    ->using('regolo', 'Llama-3.3-70B-Instruct')
-    ->prompt();
+$response = agent()->prompt('Riassumi il manzoniano "Addio monti" in tre righe.', provider: 'regolo', model: 'Llama-3.3-70B-Instruct');
 
 $response->text;             // string — final assistant message
-$response->usage->promptTokens;
-$response->usage->completionTokens;
+$response->usage->inputTokens;
+$response->usage->outputTokens;
 $response->meta->provider;   // 'regolo'
 $response->meta->model;      // 'Llama-3.3-70B-Instruct'
 ```
@@ -278,10 +272,10 @@ $response->meta->model;      // 'Llama-3.3-70B-Instruct'
 ### Streaming (token-by-token)
 
 ```php
-use Laravel\Ai\Agent;
 use Laravel\Ai\Streaming\Events\TextDelta;
+use function Laravel\Ai\agent;
 
-foreach (Agent::for('Spiega il teorema di Pitagora.')->using('regolo')->stream() as $event) {
+foreach (agent()->stream('Spiega il teorema di Pitagora.', provider: 'regolo') as $event) {
     if ($event instanceof TextDelta) {
         echo $event->delta;
     }
@@ -291,9 +285,9 @@ foreach (Agent::for('Spiega il teorema di Pitagora.')->using('regolo')->stream()
 ### Streaming with a Vercel AI SDK UI frontend
 
 ```php
-return Agent::for($prompt)
-    ->using('regolo')
-    ->stream()
+use function Laravel\Ai\agent;
+
+return agent()->stream($prompt, provider: 'regolo')
     ->usingVercelDataProtocol();
 ```
 
@@ -302,9 +296,10 @@ The response is a Vercel-compatible byte stream you can consume directly from `@
 ### Tool calling
 
 ```php
-use Laravel\Ai\Agent;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Ai\Contracts\Tool;
-use Illuminate\JsonSchema\JsonSchema;
+use Laravel\Ai\Tools\Request;
+use function Laravel\Ai\agent;
 
 class GetWeather implements Tool
 {
@@ -312,22 +307,18 @@ class GetWeather implements Tool
 
     public function schema(JsonSchema $schema): array
     {
-        return $schema->object()
-            ->property('city', $schema->string()->required())
-            ->toArray();
+        return ['city' => $schema->string()->required()];
     }
 
-    public function handle(\Laravel\Ai\Tools\Request $request): string
+    public function handle(Request $request): string
     {
-        $city = $request->arguments['city'];
+        $city = $request->string('city');
         return "The weather in {$city} is sunny, 24°C.";
     }
 }
 
-$response = Agent::for('Che tempo fa a Roma oggi?')
-    ->using('regolo', 'Llama-3.3-70B-Instruct')
-    ->withTool(new GetWeather)
-    ->prompt();
+$response = agent(tools: [new GetWeather])
+    ->prompt('Che tempo fa a Roma oggi?', provider: 'regolo', model: 'Llama-3.3-70B-Instruct');
 
 $response->text;            // includes the tool's output, woven into the answer
 $response->toolCalls;       // Collection<ToolCall>
@@ -344,7 +335,7 @@ $single = Embeddings::for(['Roma è la capitale d\'Italia.'])
     ->generate('regolo', 'Qwen3-Embedding-8B');
 
 $single->first();       // float[]  — 4096-dim vector
-$single->tokens;        // int      — billed token count
+$single->usage->totalTokens();  // int — billed token count
 
 // Batch (one HTTP call, one billed request)
 $batch = Embeddings::for([
@@ -387,16 +378,22 @@ The original `index` and `document` are preserved on each result so you can map 
 | `ai.providers.regolo.name`                         | string  | `regolo`                      | Echoed in `Meta::$provider`.                                          |
 | `ai.providers.regolo.key`                          | string  | `env('REGOLO_API_KEY')`       | **Required.** Bearer token sent on every request.                     |
 | `ai.providers.regolo.url`                          | string  | `https://api.regolo.ai/v1`    | Override for staging or self-hosted Regolo instances.                 |
-| `ai.providers.regolo.timeout`                      | int     | `60`                          | Per-call timeout in seconds. Override at call-time via `$timeout`.    |
-| `ai.providers.regolo.models.text.default`          | string  | `Llama-3.1-8B-Instruct`       | Model used when `Agent::using('regolo')` is called without a model.   |
+| `ai.providers.regolo.timeout`                      | int     | See below                     | Fallback in seconds when the gateway receives no timeout. |
+| `ai.providers.regolo.models.text.default`          | string  | `Llama-3.1-8B-Instruct`       | Model used when prompting Regolo without specifying a model. |
 | `ai.providers.regolo.models.text.cheapest`         | string  | `Llama-3.1-8B-Instruct`       | Used by `Lab::Cheapest` shorthand.                                    |
 | `ai.providers.regolo.models.text.smartest`         | string  | `Llama-3.3-70B-Instruct`      | Used by `Lab::Smartest` shorthand.                                    |
 | `ai.providers.regolo.models.embeddings.default`    | string  | `Qwen3-Embedding-8B`          | Used by `Embeddings::for()->generate('regolo')`.                      |
 | `ai.providers.regolo.models.embeddings.dimensions` | int     | `4096`                        | Embedding vector dimension. Must match downstream vector store.       |
 | `ai.providers.regolo.models.reranking.default`     | string  | `Qwen3-Reranker-4B`            | Used by `Reranking::of()->rerank(..., 'regolo')`.                     |
 | `ai.providers.regolo.models.image.default`         | string  | `Qwen-Image`                  | Used by `Image::of(...)->generate('regolo')`. Wire to `env('REGOLO_IMAGE_MODEL', 'Qwen-Image')` in `config/ai.php` for env-var override. |
-| `ai.providers.regolo.models.transcription.default` | string  | `faster-whisper-large-v3`     | Used by `Transcription::of($audio)->using('regolo')->generate()`. Wire to `env('REGOLO_TRANSCRIPTION_MODEL', 'faster-whisper-large-v3')`. |
-| `ai.providers.regolo.models.audio.default`         | string  | _empty_                       | Used by `Audio::for(...)->generate('regolo')` (TTS). Regolo's TTS catalogue is not on `GET /v1/models` yet; pass the model id explicitly. Wire to `env('REGOLO_AUDIO_MODEL')`. |
+| `ai.providers.regolo.models.transcription.default` | string  | `faster-whisper-large-v3`     | Used by `Transcription::of($audio)->generate('regolo')`. Wire to `env('REGOLO_TRANSCRIPTION_MODEL', 'faster-whisper-large-v3')`. |
+| `ai.providers.regolo.models.audio.default`         | string  | _empty_                       | Used by `Audio::of(...)->generate('regolo')` (TTS). Pass a model ID explicitly or set `env('REGOLO_AUDIO_MODEL')`. |
+
+### Request timeouts
+
+The gateway uses the timeout supplied by the SDK or a direct caller first. It reads `ai.providers.regolo.timeout` when it receives `null`, as it does for image generation without a timeout override and direct gateway reranking calls that omit the argument. If the provider timeout is unset or invalid, the gateway uses 120 seconds for images and 60 seconds for other requests that reach this fallback.
+
+Laravel AI sets a 30-second default for embeddings, reranking, audio and transcription. Set a different value on the SDK builder with `->timeout($seconds)`, for example `Embeddings::for($inputs)->timeout(45)->generate('regolo')` or `Reranking::of($docs)->timeout(45)->rerank($query, 'regolo')`.
 
 ## Architecture
 
@@ -469,12 +466,12 @@ The same pack is shared across `padosoft/laravel-ai-regolo`, `padosoft/laravel-f
 
 ### Default suite — offline, zero cost, runs everywhere
 
-The package ships **94 unit tests / 196 assertions** that run against a fake HTTP layer (`Http::fake()`), so the test suite never hits the real Regolo API and is safe to run in CI on every PR. No API key needed; no network needed; no money spent.
+The package ships **97 unit tests / 199 assertions** that use `Http::fake()` for HTTP requests.
 
 ```bash
 composer install
 vendor/bin/phpunit
-# OK (94 tests, 196 assertions)
+# OK (97 tests, 199 assertions)
 ```
 
 Coverage breakdown:
@@ -482,11 +479,11 @@ Coverage breakdown:
 | Suite                              | Tests | Description                                                          |
 |------------------------------------|:-----:|----------------------------------------------------------------------|
 | `RegoloGatewayChatTest`            |   21  | 4 ported from Regolo Python SDK + 17 robustness (streaming, errors)  |
-| `RegoloGatewayEmbeddingsTest`      |   12  | 1 ported + 11 robustness (empty / batch / Unicode / 4xx / 429 / 503) |
-| `RegoloGatewayRerankTest`          |   13  | 1 ported + 12 robustness (top_n / score-ordering / index integrity)  |
-| `RegoloGatewayImageTest`           |    8  | `images/generations` happy + size/quality + edit-rejection + timeout const + provider-config precedence |
-| `RegoloGatewayAudioTest`           |    6  | `audio/speech` (TTS) happy + voice/instructions forwarding + empty-body resilience |
-| `RegoloGatewayTranscriptionTest`   |    7  | `audio/transcriptions` (STT) happy + diarize + Whisper usage mapping + multipart-filename MIME extension matrix |
+| `RegoloGatewayEmbeddingsTest`      |   13  | Empty input, batches, Unicode, HTTP errors and provider options |
+| `RegoloGatewayRerankTest`          |   14  | Scores, document indices, `top_n` and limit precedence |
+| `RegoloGatewayImageTest`           |   16  | Image size, quality, options, timeout, MIME detection and attachment rejection |
+| `RegoloGatewayAudioTest`           |    7  | Audio format, voice, instructions, speed and empty responses |
+| `RegoloGatewayTranscriptionTest`   |   11  | Diarization, usage, provider options and multipart filenames |
 | `RegoloGatewayTimeoutFallbackTest` |    8  | provider-level timeout fallback (numeric / empty / non-numeric / negative) |
 | `ServiceProviderTest`              |    7  | container binding + capability interfaces + gateway compositional    |
 
@@ -647,12 +644,13 @@ Open an issue or PR if you want a `workflow_dispatch` job added to this repo to 
 | Version | Status   | Highlights                                                                                                  |
 |---------|----------|-------------------------------------------------------------------------------------------------------------|
 | v0.1    | shipped  | Chat + streaming + embeddings + reranking + 61 tests + 6-cell CI matrix + WOW README + opt-in Live testsuite + AI vibe-coding pack. **First public release.** |
-| v0.2    | shipped  | Multimodal: image generation (`Image::of(...)->generate('regolo', ...)` against `/v1/images/generations`, default `Qwen-Image`), audio transcription (`Transcription::of($audio)->using('regolo', ...)->generate()` against `/v1/audio/transcriptions`, default `faster-whisper-large-v3`), text-to-speech (`Audio::for($text)->generate('regolo', ...)` against `/v1/audio/speech`). 82 tests / 184 assertions. |
+| v0.2    | shipped  | Added image generation, audio transcription and text-to-speech. 82 tests / 184 assertions. |
 | v1.2    | shipped  | `laravel/ai` v0.7 + v0.8 compatibility. `generateTranscription` now forwards `$providerOptions` (added to the SDK's `TranscriptionGateway` contract in laravel/ai v0.7.0); dependency constraint widened to `^0.6\|^0.7\|^0.8` so 0.6 consumers keep working while 0.8 apps can finally install. 94 tests / 196 assertions. |
 | v1.2.1  | shipped  | Raise the 0.8-line minimum to `laravel/ai` **v0.8.1** (excludes 0.8.0): `^0.6\|^0.7\|^0.8.1`. |
+| v2.0    | shipped  | Migrated to the Laravel AI 0.11 step gateway for chat and streaming. |
+| v3.0    | shipped  | Requires Laravel AI `^1.5` and adopts its gateway interfaces and usage response objects. |
 | next    | planned  | Provider-tools registry (Regolo-hosted web search / code interpreter, when published).                       |
 | later   | exploring | Adaptive routing helper — pick `cheapest` vs `smartest` model per prompt with a small classifier.            |
-| v2.0    | tracking | Stable contract pinned against `laravel/ai` ^1.0 GA.                                                         |
 
 Open issues and feature votes: [github.com/padosoft/laravel-ai-regolo/issues](https://github.com/padosoft/laravel-ai-regolo/issues).
 

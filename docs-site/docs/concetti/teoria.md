@@ -19,7 +19,7 @@ sequenceDiagram
     participant Gateway as RegoloGateway
     participant API as Regolo API
 
-    App->>SDK: using("regolo", model)
+    App->>SDK: prompt(..., provider named regolo)
     SDK->>Provider: resolve text capability
     Provider->>Gateway: send prompt and provider config
     Gateway->>API: HTTP request

@@ -30,9 +30,12 @@ use Laravel\Ai\Gateway\TextGenerationOptions;
 use Laravel\Ai\Providers\Provider;
 use Laravel\Ai\Responses\AudioResponse;
 use Laravel\Ai\Responses\Data\GeneratedImage;
+use Laravel\Ai\Responses\Data\ImageUsage;
 use Laravel\Ai\Responses\Data\Meta;
 use Laravel\Ai\Responses\Data\RankedDocument;
+use Laravel\Ai\Responses\Data\RerankingUsage;
 use Laravel\Ai\Responses\Data\TranscriptionSegment;
+use Laravel\Ai\Responses\Data\TranscriptionUsage;
 use Laravel\Ai\Responses\Data\Usage;
 use Laravel\Ai\Responses\EmbeddingsResponse;
 use Laravel\Ai\Responses\ImageResponse;
@@ -110,7 +113,7 @@ final class RegoloGateway implements AudioGateway, EmbeddingGateway, ImageGatewa
         if (empty($inputs)) {
             return new EmbeddingsResponse(
                 [],
-                0,
+                new Usage,
                 new Meta($provider->name(), $model),
             );
         }
@@ -127,7 +130,7 @@ final class RegoloGateway implements AudioGateway, EmbeddingGateway, ImageGatewa
 
         return new EmbeddingsResponse(
             collect($data['data'] ?? [])->pluck('embedding')->all(),
-            $data['usage']['total_tokens'] ?? 0,
+            new Usage($data['usage']['total_tokens'] ?? $data['usage']['prompt_tokens'] ?? 0),
             new Meta($provider->name(), $model),
         );
     }
@@ -149,22 +152,26 @@ final class RegoloGateway implements AudioGateway, EmbeddingGateway, ImageGatewa
         string $model,
         array $documents,
         string $query,
-        ?int $limit = null
+        ?int $limit = null,
+        ?int $timeout = null,
+        array $providerOptions = [],
     ): RerankingResponse {
         if (empty($documents)) {
             return new RerankingResponse(
                 [],
+                new RerankingUsage,
                 new Meta($provider->name(), $model),
             );
         }
 
         $response = $this->withErrorHandling(
             $provider->name(),
-            fn () => $this->client($provider)->post('rerank', array_filter([
+            fn () => $this->client($provider, $timeout)->post('rerank', array_filter([
+                ...$providerOptions,
                 'model' => $model,
                 'query' => $query,
                 'documents' => $documents,
-                'top_n' => $limit,
+                'top_n' => $limit ?? $providerOptions['top_n'] ?? null,
             ], fn ($v) => $v !== null)),
         );
 
@@ -178,6 +185,7 @@ final class RegoloGateway implements AudioGateway, EmbeddingGateway, ImageGatewa
 
         return new RerankingResponse(
             $results,
+            new RerankingUsage($data['usage']['total_tokens'] ?? 0),
             new Meta($provider->name(), $model),
         );
     }
@@ -203,6 +211,7 @@ final class RegoloGateway implements AudioGateway, EmbeddingGateway, ImageGatewa
      *                                                                                 `RegoloProvider::defaultImageOptions()` for normalisation.
      *                                                                                 Booleans / arrays / resources / plain objects fall through
      *                                                                                 to silent-drop inside `normaliseImageQuality()`.
+     * @param  array<string, mixed>  $providerOptions
      */
     public function generateImage(
         ImageProvider $provider,
@@ -212,6 +221,7 @@ final class RegoloGateway implements AudioGateway, EmbeddingGateway, ImageGatewa
         ?string $size = null,
         $quality = null,
         ?int $timeout = null,
+        array $providerOptions = [],
     ): ImageResponse {
         if (! empty($attachments)) {
             throw new \RuntimeException(
@@ -222,11 +232,12 @@ final class RegoloGateway implements AudioGateway, EmbeddingGateway, ImageGatewa
             );
         }
 
-        $body = [
+        $body = array_filter([
+            ...$providerOptions,
             'model' => $model,
             'prompt' => $prompt,
             ...$provider->defaultImageOptions($size, $quality),
-        ];
+        ], fn ($v) => $v !== null);
 
         $response = $this->withErrorHandling(
             $provider->name(),
@@ -240,7 +251,7 @@ final class RegoloGateway implements AudioGateway, EmbeddingGateway, ImageGatewa
                 $image['b64_json'] ?? '',
                 $this->detectImageMime($image['b64_json'] ?? ''),
             )),
-            new Usage(0, 0),
+            new ImageUsage,
             new Meta($provider->name(), $model),
         );
     }
@@ -262,6 +273,8 @@ final class RegoloGateway implements AudioGateway, EmbeddingGateway, ImageGatewa
      * The two SDK pseudo-voices (`default-male`, `default-female`) are
      * forwarded verbatim — Regolo accepts custom voice ids and the SDK
      * treats them as opaque strings.
+     *
+     * @param  array<string, mixed>  $providerOptions
      */
     public function generateAudio(
         AudioProvider $provider,
@@ -270,21 +283,24 @@ final class RegoloGateway implements AudioGateway, EmbeddingGateway, ImageGatewa
         string $voice,
         ?string $instructions = null,
         int $timeout = 30,
+        array $providerOptions = [],
     ): AudioResponse {
         $response = $this->withErrorHandling(
             $provider->name(),
             fn () => $this->client($provider, $timeout)->post('audio/speech', array_filter([
+                ...$providerOptions,
                 'model' => $model,
                 'input' => $text,
                 'voice' => $voice,
                 'response_format' => 'mp3',
-                'speed' => 1.0,
-                'instructions' => $instructions,
+                'speed' => $providerOptions['speed'] ?? 1.0,
+                'instructions' => $instructions ?? $providerOptions['instructions'] ?? null,
             ], fn ($v) => $v !== null)),
         );
 
         return new AudioResponse(
             base64_encode($response->body()),
+            new Usage,
             new Meta($provider->name(), $model),
             'audio/mpeg',
         );
@@ -364,16 +380,12 @@ final class RegoloGateway implements AudioGateway, EmbeddingGateway, ImageGatewa
         $data = $response->json();
 
         // Whisper-style usage: `input_tokens` is the audio-in cost,
-        // `total_tokens` is the billed total. The SDK's Usage DTO
-        // splits prompt vs completion, so map `input_tokens` →
-        // `promptTokens` and the *delta* (total − input, floored at 0)
-        // → `completionTokens`. Sending `total_tokens` raw into
-        // `completionTokens` would double-count when consumers add
-        // `promptTokens + completionTokens` to derive a billed-total
-        // figure.
-        $inputTokens = (int) ($data['usage']['input_tokens'] ?? 0);
-        $totalTokens = (int) ($data['usage']['total_tokens'] ?? 0);
-        $completionTokens = max($totalTokens - $inputTokens, 0);
+        // Derive the output count from the billed total when the API
+        // only reports the input and total counts.
+        $usage = $data['usage'] ?? [];
+        $inputTokens = (int) ($usage['input_tokens'] ?? $usage['prompt_tokens'] ?? 0);
+        $outputTokens = (int) ($usage['output_tokens'] ?? $usage['completion_tokens'] ?? max(($usage['total_tokens'] ?? 0) - $inputTokens, 0));
+        $audioSeconds = $usage['seconds'] ?? $data['duration'] ?? null;
 
         return new TranscriptionResponse(
             $data['text'] ?? '',
@@ -383,7 +395,11 @@ final class RegoloGateway implements AudioGateway, EmbeddingGateway, ImageGatewa
                 $segment['start'] ?? 0,
                 $segment['end'] ?? 0,
             )),
-            new Usage($inputTokens, $completionTokens),
+            new TranscriptionUsage(
+                inputTokens: $inputTokens,
+                outputTokens: $outputTokens,
+                audioSeconds: $audioSeconds !== null ? (float) $audioSeconds : null,
+            ),
             new Meta($provider->name(), $model),
         );
     }

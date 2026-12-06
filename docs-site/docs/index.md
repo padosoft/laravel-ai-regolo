@@ -10,11 +10,11 @@ description: "A first-class Seeweb Regolo provider for laravel/ai — chat, stre
 ![Laravel 12 | 13](https://img.shields.io/badge/laravel-12%20%7C%2013-FF2D20?style=flat-square&logo=laravel&logoColor=white)
 ![PHP 8.3 | 8.4 | 8.5](https://img.shields.io/badge/php-8.3%20%7C%208.4%20%7C%208.5-777BB4?style=flat-square&logo=php&logoColor=white)
 ![Packagist](https://img.shields.io/packagist/v/padosoft/laravel-ai-regolo.svg?style=flat-square&label=packagist)
-![Tests 94](https://img.shields.io/badge/tests-94%20%2F%20196%20assertions-22C55E?style=flat-square)
+![Tests 97](https://img.shields.io/badge/tests-97%20%2F%20199%20assertions-22C55E?style=flat-square)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square)
 
 > **laravel-ai-regolo makes Seeweb's Italian sovereign AI cloud a drop-in provider for the official `laravel/ai` SDK.**
-> Keep writing `Agent::for()`, `Embeddings::for()`, `Reranking::of()` — and route chat, streaming,
+> Keep using `agent()`, `Embeddings::for()`, and `Reranking::of()` to route chat, streaming,
 > embeddings, reranking, image generation, transcription and text-to-speech to **30+ open models hosted
 > entirely in Italy**. EU-resident by default, GDPR and EU AI-Act friendly, billed in EUR, with **zero
 > provider concepts leaking into your domain code**.
@@ -36,8 +36,7 @@ it **does not ship** is a provider for [**Regolo**](https://regolo.ai) — Seewe
 `laravel-ai-regolo` fills that gap. Drop it in alongside `laravel/ai`, set a single env var, and Regolo
 becomes available through the exact same unified SDK facades you already use:
 
-- **One config change, no new API** — `Agent::for()->using('regolo', $model)` works the moment the package
-  is installed. No adapter, no wrapper, no learning curve.
+- **SDK integration** — configure the Regolo driver and call `agent()->prompt($message, provider: 'regolo', model: $model)`.
 - **Everything Regolo can do** — chat, token-by-token streaming, embeddings, reranking, image generation,
   audio transcription (STT) and text-to-speech (TTS), all behind the standard SDK contracts.
 - **Italian sovereign hosting** — your prompts, documents, transcripts and customer data never leave the
@@ -60,7 +59,7 @@ same wall. Here is the gap this package closes.
 | Prompts (often full of user PII, contracts, transcripts) terminate in the US by default — heavy legal review for regulated workloads. | Traffic stays EU-resident in Italy; GDPR + EU AI-Act friendly, bound by Italian law. |
 | Locked into closed weights (`gpt-4o`, `claude-sonnet`) — a self-host migration is fundamentally impossible. | Open-weight families (Llama, Qwen, Mistral, Gemma, Phi, DeepSeek) — port the same model id to vLLM/Ollama later with zero rewrites. |
 | A bespoke client drifts every time `laravel/ai` ships a feature — you maintain it forever. | New SDK minors land for free; only an interface change in the public contracts forces a release here. |
-| Switching some traffic to a sovereign provider means rewriting application code. | Rebalance per-feature across providers with a single `->using('regolo', …)` — no domain code touched. |
+| Switching some traffic to a sovereign provider means rewriting application code. | Set `provider: 'regolo'` on SDK calls to route a feature through Regolo. |
 
 ---
 
@@ -133,8 +132,8 @@ extends the official SDK through its public contracts and ships everything Regol
     :::
   :::
   ::: grid
-    ::: card "94 tests, 6-cell CI matrix" icon:flask-conical
-    94 unit tests / 196 assertions over a faked HTTP layer (errors, Unicode, batch boundaries, score-ordering, timeouts), plus an opt-in `Live` suite hitting the real `api.regolo.ai`. CI runs PHP 8.3/8.4/8.5 × Laravel 12/13.
+    ::: card "97 tests, 6-cell CI matrix" icon:flask-conical
+    97 unit tests / 199 assertions over a faked HTTP layer (errors, Unicode, batch boundaries, score-ordering, timeouts), plus an opt-in `Live` suite hitting the real `api.regolo.ai`. CI runs PHP 8.3/8.4/8.5 × Laravel 12/13.
     :::
   :::
   ::: grid
@@ -242,13 +241,11 @@ flowchart LR
    REGOLO_API_KEY=rg_live_...
    ```
 
-3. **Prompt Regolo — five lines**
+3. **Prompt Regolo**
    ```php
-   use Laravel\Ai\Agent;
+   use function Laravel\Ai\agent;
 
-   $response = Agent::for('Tell me three things about Rome.')
-       ->using('regolo', 'Llama-3.3-70B-Instruct')
-       ->prompt();
+   $response = agent()->prompt('Tell me three things about Rome.', provider: 'regolo', model: 'Llama-3.3-70B-Instruct');
 
    echo $response->text; // Rome was founded in 753 BC. It hosts the Vatican City...
    ```

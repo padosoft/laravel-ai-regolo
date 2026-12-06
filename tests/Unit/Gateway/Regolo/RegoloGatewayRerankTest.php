@@ -131,14 +131,11 @@ final class RegoloGatewayRerankTest extends TestCase
             ])),
         ]);
 
-        $gateway = new RegoloGateway($this->app->make('events'));
-
-        $response = $gateway->rerank(
-            $this->makeProvider(),
-            'Qwen3-Reranker-4B',
+        $response = $this->makeProvider()->rerank(
             $documents,
             'q',
             limit: 3,
+            providerOptions: ['top_n' => 999],
         );
 
         $this->assertCount(3, $response->results);
@@ -148,7 +145,18 @@ final class RegoloGatewayRerankTest extends TestCase
         });
     }
 
-    public function test_rerank_top_n_zero_omitted_from_request(): void
+    public function test_rerank_forwards_provider_top_n_when_limit_is_omitted(): void
+    {
+        Http::fake([
+            'api.regolo.test/v1/rerank' => Http::response($this->rerankFixture([])),
+        ]);
+
+        $this->makeProvider()->rerank(['a', 'b'], 'q', providerOptions: ['top_n' => 1]);
+
+        Http::assertSent(fn (Request $request) => ($request->data()['top_n'] ?? null) === 1);
+    }
+
+    public function test_rerank_top_n_zero_is_forwarded(): void
     {
         // top_n=0 is treated by `array_filter(... !== null)` as still a numeric
         // value to send. The gateway forwards `0` verbatim because the SDK

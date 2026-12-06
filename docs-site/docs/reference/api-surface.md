@@ -10,13 +10,15 @@ Application developers mostly interact with Laravel AI. Package internals are re
 ## User-facing APIs
 
 ```php
-Agent::for($prompt)->using('regolo', $model)->prompt();
-Agent::for($prompt)->using('regolo', $model)->stream();
+use function Laravel\Ai\agent;
+
+agent()->prompt($prompt, provider: 'regolo', model: $model);
+agent()->stream($prompt, provider: 'regolo', model: $model);
 Embeddings::for($texts)->generate('regolo', $model);
 Reranking::of($documents)->rerank($query, 'regolo', $model);
 Image::of($prompt)->generate('regolo', $model);
-Transcription::of($path)->using('regolo', $model)->generate();
-Audio::for($text)->generate('regolo', $model);
+Transcription::of($path)->generate('regolo', $model);
+Audio::of($text)->generate('regolo', $model);
 ```
 
 ## Package classes
