@@ -30,10 +30,8 @@ use Laravel\Ai\Providers\Provider;
  *      `providers.regolo.timeout` entry
  *   3. 60-second hard default
  *
- * Step 2 is what makes `RegoloGateway::rerank()` honour the provider's
- * configured timeout — `rerank()` does not accept a per-call timeout
- * parameter in its SDK signature, so it always reaches this method
- * with `$timeout = null` and falls through to the provider config.
+ * Direct gateway calls to `rerank()` can omit the timeout and fall
+ * through to the provider configuration.
  */
 trait CreatesRegoloClient
 {

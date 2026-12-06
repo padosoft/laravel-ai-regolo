@@ -63,8 +63,8 @@ final class RegoloChatLiveTest extends LiveTestCase
             ),
         );
 
-        $this->assertGreaterThan(0, $response->usage->promptTokens, 'Live response should report prompt tokens.');
-        $this->assertGreaterThan(0, $response->usage->completionTokens, 'Live response should report completion tokens.');
+        $this->assertGreaterThan(0, $response->usage->inputTokens, 'Live response should report input tokens.');
+        $this->assertGreaterThan(0, $response->usage->outputTokens, 'Live response should report output tokens.');
     }
 
     public function test_live_chat_with_explicit_messages_history(): void

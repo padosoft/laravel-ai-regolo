@@ -10,26 +10,24 @@ After installation, verify the provider through the same Laravel AI APIs you wou
 ## Chat
 
 ```php
-use Laravel\Ai\Agent;
+use function Laravel\Ai\agent;
 
-$response = Agent::for('Riassumi il GDPR per un prodotto SaaS italiano.')
-    ->using('regolo', 'Llama-3.3-70B-Instruct')
-    ->prompt();
+$response = agent()->prompt('Riassumi il GDPR per un prodotto SaaS italiano.', provider: 'regolo', model: 'Llama-3.3-70B-Instruct');
 
 $response->text;
-$response->usage->promptTokens;
+$response->usage->inputTokens;
 $response->meta->provider;
 ```
 
 ## Streaming
 
 ```php
-use Laravel\Ai\Agent;
 use Laravel\Ai\Streaming\Events\TextDelta;
+use function Laravel\Ai\agent;
 
-foreach (Agent::for('Spiega il reranking in cinque punti.')->using('regolo')->stream() as $event) {
+foreach (agent()->stream('Spiega il reranking in cinque punti.', provider: 'regolo') as $event) {
     if ($event instanceof TextDelta) {
-        echo $event->text;
+        echo $event->delta;
     }
 }
 ```

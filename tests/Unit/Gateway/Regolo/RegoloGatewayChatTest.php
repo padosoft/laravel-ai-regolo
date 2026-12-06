@@ -29,6 +29,8 @@ use Padosoft\LaravelAiRegolo\Gateway\Regolo\RegoloGateway;
 use Padosoft\LaravelAiRegolo\LaravelAiRegoloServiceProvider;
 use Padosoft\LaravelAiRegolo\Providers\RegoloProvider;
 
+use function Laravel\Ai\agent;
+
 /**
  * Chat + streaming coverage for the Regolo provider.
  *
@@ -55,9 +57,8 @@ final class RegoloGatewayChatTest extends TestCase
     /**
      * Port of Python: regolo-ai/python-client tests/test.py::test_completions
      *
-     * Single-prompt completion goes through chat/completions and returns
-     * the assistant's `content`. Verifies the gateway round-trips the
-     * happy-path payload to a TextResponse.
+     * Single-prompt completion goes through the SDK's registered
+     * provider and returns the assistant's content and token usage.
      */
     public function test_chat_returns_string_response_via_mock(): void
     {
@@ -65,18 +66,17 @@ final class RegoloGatewayChatTest extends TestCase
             'api.regolo.test/v1/chat/completions' => Http::response($this->chatCompletionFixture('Hello there!'), 200),
         ]);
 
-        $gateway = new RegoloGateway($this->app->make('events'));
+        config()->set('ai.providers.regolo', [
+            'driver' => 'regolo',
+            'key' => 'test-key',
+            'url' => 'https://api.regolo.test/v1',
+        ]);
 
-        $response = $this->generateStep($gateway,
-            $this->makeProvider(),
-            'Llama-3.1-8B-Instruct',
-            null,
-            [new UserMessage('Say hello')],
-        );
+        $response = agent()->prompt('Say hello', provider: 'regolo', model: 'Llama-3.1-8B-Instruct');
 
         $this->assertSame('Hello there!', $response->text);
-        $this->assertSame(12, $response->usage->promptTokens);
-        $this->assertSame(5, $response->usage->completionTokens);
+        $this->assertSame(12, $response->usage->inputTokens);
+        $this->assertSame(5, $response->usage->outputTokens);
     }
 
     /**
@@ -221,15 +221,8 @@ final class RegoloGatewayChatTest extends TestCase
     /**
      * SDK behaviour: HandlesFailoverErrors does NOT retry on plain 5xx.
      *
-     * From laravel/ai 0.11 every 5xx maps to ProviderOverloadedException,
-     * not only 503 — the SDK now wraps provider failures in typed exceptions
-     * instead of letting the raw Http client one through. A 4xx still
-     * surfaces raw, deliberately: a 400 is a client error, and collapsing the
-     * two would lose the distinction that tells a caller whether retrying
-     * could ever help.
-     *
-     * This test pins the non-retry contract — callers wanting retries layer
-     * Http::retry() via a custom client decorator.
+     * The SDK reports 504 as an overloaded provider and only retries
+     * transient responses with a short Retry-After header.
      */
     public function test_chat_5xx_surfaces_as_provider_overloaded_no_retry(): void
     {
@@ -279,11 +272,8 @@ final class RegoloGatewayChatTest extends TestCase
     }
 
     /**
-     * 401 is treated as a generic RequestException by the upstream
-     * HandlesFailoverErrors trait — it does not have a dedicated
-     * exception type. The provider/key mismatch surfaces verbatim
-     * to the caller so a custom error handler can distinguish auth
-     * failures from other 4xx via `$e->response->status() === 401`.
+     * The SDK's InvalidApiKeyException extends RequestException and
+     * keeps the HTTP status available to existing error handlers.
      */
     public function test_chat_401_surfaces_as_request_exception(): void
     {

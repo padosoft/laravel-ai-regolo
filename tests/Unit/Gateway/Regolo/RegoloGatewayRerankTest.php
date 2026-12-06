@@ -131,14 +131,11 @@ final class RegoloGatewayRerankTest extends TestCase
             ])),
         ]);
 
-        $gateway = new RegoloGateway($this->app->make('events'));
-
-        $response = $gateway->rerank(
-            $this->makeProvider(),
-            'Qwen3-Reranker-4B',
+        $response = $this->makeProvider()->rerank(
             $documents,
             'q',
             limit: 3,
+            providerOptions: ['top_n' => 999],
         );
 
         $this->assertCount(3, $response->results);

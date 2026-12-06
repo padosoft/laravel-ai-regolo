@@ -88,13 +88,11 @@ final class RegoloGatewayAudioTest extends TestCase
             'api.regolo.test/v1/audio/speech' => Http::response('mp3-bytes', 200),
         ]);
 
-        $gateway = new RegoloGateway($this->app->make('events'));
-
-        $gateway->generateAudio(
-            $this->makeProvider(),
-            'tts-default',
+        $this->makeProvider()->audio(
             'Hello world.',
             'default-female',
+            model: 'tts-default',
+            providerOptions: ['speed' => 0.9, 'response_format' => 'wav'],
         );
 
         Http::assertSent(function (Request $request) {
@@ -103,7 +101,9 @@ final class RegoloGatewayAudioTest extends TestCase
             // The `instructions` key must NOT be present when null —
             // otherwise the upstream would receive a `null` literal it
             // may reject as a 422 schema violation.
-            return ! array_key_exists('instructions', $body);
+            return ! array_key_exists('instructions', $body)
+                && $body['speed'] === 0.9
+                && $body['response_format'] === 'mp3';
         });
     }
 

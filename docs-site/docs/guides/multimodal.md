@@ -22,8 +22,7 @@ $image = Image::of('Un diagramma isometrico di un data center italiano')
 use Laravel\Ai\Transcription;
 
 $transcript = Transcription::of(storage_path('calls/demo.mp3'))
-    ->using('regolo', 'faster-whisper-large-v3')
-    ->generate();
+    ->generate('regolo', 'faster-whisper-large-v3');
 ```
 
 ## Text-to-speech
@@ -31,7 +30,7 @@ $transcript = Transcription::of(storage_path('calls/demo.mp3'))
 ```php
 use Laravel\Ai\Audio;
 
-$speech = Audio::for('Benvenuto nella console Regolo.')
+$speech = Audio::of('Benvenuto nella console Regolo.')
     ->generate('regolo', config('ai.providers.regolo.models.audio.default'));
 ```
 

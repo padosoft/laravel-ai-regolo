@@ -64,22 +64,20 @@ final class RegoloGatewayImageTest extends TestCase
             'api.regolo.test/v1/images/generations' => Http::response($this->imageFixture(['x'])),
         ]);
 
-        $gateway = new RegoloGateway($this->app->make('events'));
-
-        $gateway->generateImage(
-            $this->makeProvider(),
-            'Qwen-Image',
+        $this->makeProvider()->image(
             'A photo of Roman ruins at sunset.',
             attachments: [],
             size: '1:1',
             quality: 'high',
+            providerOptions: ['n' => 1, 'quality' => 'low'],
         );
 
         Http::assertSent(function (Request $request) {
             $body = $request->data();
 
             return $body['size'] === '1:1'
-                && $body['quality'] === 'high';
+                && $body['quality'] === 'high'
+                && $body['n'] === 1;
         });
     }
 

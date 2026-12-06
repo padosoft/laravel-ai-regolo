@@ -19,7 +19,7 @@ foreach ($documents->chunk(25) as $chunk) {
 
     foreach ($batch->embeddings as $offset => $embedding) {
         $chunk[$offset]->update([
-            'embedding' => $embedding->vector,
+            'embedding' => $embedding,
             'embedded_at' => now(),
         ]);
     }
@@ -41,15 +41,16 @@ $ranked = Reranking::of($candidates->pluck('body')->all())
 ## Step 3: answer with citations
 
 ```php
-use Laravel\Ai\Agent;
+use function Laravel\Ai\agent;
 
 $context = collect($ranked->results)
     ->map(fn ($result) => $result->document)
     ->implode("\n\n---\n\n");
 
-$answer = Agent::for("Rispondi usando solo questo contesto:\n\n{$context}\n\nDomanda: {$question}")
-    ->using('regolo')
-    ->prompt();
+$answer = agent()->prompt(
+    "Rispondi usando solo questo contesto:\n\n{$context}\n\nDomanda: {$question}",
+    provider: 'regolo',
+);
 ```
 
 :::warning

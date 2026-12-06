@@ -8,8 +8,7 @@ description: Install padosoft/laravel-ai-regolo and prepare a Laravel applicatio
 Install the official Laravel AI SDK and this provider package:
 
 ```bash
-composer require laravel/ai
-composer require padosoft/laravel-ai-regolo
+composer require laravel/ai:^1.5 padosoft/laravel-ai-regolo
 ```
 
 The service provider is auto-discovered through Composer:
@@ -31,12 +30,10 @@ The service provider is auto-discovered through Composer:
 | Dependency | Supported range |
 | --- | --- |
 | PHP | `^8.3` |
-| Laravel components | `^12.0` or `^13.0` |
-| Laravel AI SDK | `^0.6\|^0.7\|^0.8.1` |
+| Laravel components | `^12.62` or `^13.15` |
+| Laravel AI SDK | `^1.5` |
 
-:::warning
-Laravel 11 is not supported because the upstream `laravel/ai` SDK requires Laravel 12 or newer components.
-:::
+Applications on Laravel AI 0.11 can use `padosoft/laravel-ai-regolo` 2.0.0.
 
 ## Publish or edit AI configuration
 
@@ -80,9 +77,8 @@ Publish `config/ai.php` from `laravel/ai` if your application does not already h
 ```dotenv
 REGOLO_API_KEY=rg_live_...
 REGOLO_BASE_URL=https://api.regolo.ai/v1
-AI_DEFAULT_TEXT=regolo
-AI_DEFAULT_EMBEDDINGS=regolo
-AI_DEFAULT_RERANKING=regolo
 ```
+
+To route calls without an explicit provider to Regolo, set `default`, `default_for_embeddings`, or `default_for_reranking` to `regolo` in `config/ai.php`.
 
 Keep `REGOLO_BASE_URL` optional in production unless Seeweb gives you a staging or dedicated endpoint.

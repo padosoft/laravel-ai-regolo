@@ -135,20 +135,8 @@ abstract class LiveTestCase extends TestCase
      * Timeout (seconds) honoured by the live tests, drawn from
      * `REGOLO_LIVE_TIMEOUT` with a 60s default.
      *
-     * Three of the four SDK gateway methods accept a per-call timeout
-     * argument — `generateText`, `streamText`, `generateEmbeddings` —
-     * and the chat / streaming / embeddings live tests pass this
-     * value through explicitly.
-     *
-     * `RegoloGateway::rerank()` does not accept a per-call timeout
-     * in its SDK signature, so it reaches the HTTP client builder
-     * with `$timeout = null`. The builder (`CreatesRegoloClient::client`)
-     * therefore falls through to the provider's
-     * `additionalConfiguration()['timeout']` entry — which
-     * `liveProvider()` sets to `$this->liveTimeout()` — before
-     * landing on the 60-second hard default. The env var controls
-     * every live request, just via two paths (per-call argument for
-     * three methods; provider config + builder fallback for rerank).
+     * The live tests use this value either as an explicit gateway
+     * timeout or as the fallback configured by `liveProvider()`.
      */
     protected function liveTimeout(): int
     {

@@ -16,8 +16,8 @@ use ReflectionMethod;
  * `CreatesRegoloClient::client()`:
  *
  *   1. per-call `$timeout` argument (used by chat / stream / embed)
- *   2. provider's `additionalConfiguration()['timeout']` (used by
- *      `rerank()` since its SDK signature has no per-call timeout)
+ *   2. provider's `additionalConfiguration()['timeout']` (used when
+ *      a direct gateway call omits its timeout)
  *   3. 60-second hard default
  *
  * `RegoloGateway` is `final`, so the protected `providerTimeout()`
